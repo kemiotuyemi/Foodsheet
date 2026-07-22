@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String?
+  password  String
+  role      String   @default("CONSUMER")
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vendor       Vendor?
+  orders       Order[]        @relation("CustomerOrders")
+  reviews      Review[]
+  addresses    Address[]
+  savedVendors SavedVendor[]
+
+  @@map("users")
+}
+
+model Vendor {
+  id                String   @id @default(cuid())
+  ownerId           String   @unique
+  businessName      String
+  description       String?
+  address           String   @default("")
+  latitude          Float?
+  longitude         Float?
+  rating            Float    @default(0)
+  deliveryFee       Float    @default(0)
+  deliveryRadius    Float?
+  minOrder          Float?
+  isOpen            Boolean  @default(true)
+  image             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  verificationStatus String @default("NONE")
+  verificationName   String?
+  verificationReg    String?
+  verificationDoc    String?
+  verifiedAt         DateTime?
+
+  owner        User          @relation(fields: [ownerId], references: [id])
+  menuItems    MenuItem[]
+  orders       Order[]       @relation("VendorOrders")
+  reviews      Review[]
+  savedBy      SavedVendor[]
+  campuses     VendorCampus[]
+
+  @@map("vendors")
+}
+
+model Campus {
+  id        String   @id @default(cuid())
+  name      String
+  city      String
+  state     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vendors VendorCampus[]
+
+  @@map("campuses")
+}
+
+model VendorCampus {
+  id        String   @id @default(cuid())
+  vendorId  String
+  campusId  String
+  createdAt DateTime @default(now())
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  campus Campus @relation(fields: [campusId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, campusId])
+  @@map("vendor_campuses")
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  vendorId    String
+  name        String
+  description String?
+  price       Float
+  category    String
+  image       String?
+  available   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vendor     Vendor       @relation(fields: [vendorId], references: [id])
+  orderItems OrderItem[]
+
+  @@map("menu_items")
+}
+
+model Order {
+  id                 String   @id @default(cuid())
+  customerId         String
+  vendorId           String
+  status             String   @default("PENDING")
+  total              Float
+  paymentStatus      String   @default("pending")
+  paymentReference   String?
+  paystackRef        String?
+  deliveryAddress    String?
+  phone              String?
+  specialInstructions String?
+  campusId           String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  customer User       @relation("CustomerOrders", fields: [customerId], references: [id])
+  vendor   Vendor     @relation("VendorOrders", fields: [vendorId], references: [id])
+  items    OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String @id @default(cuid())
+  orderId    String
+  menuItemId String
+  quantity   Int
+  price      Float
+
+  order    Order    @relation(fields: [orderId], references: [id])
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@map("order_items")
+}
+
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  label     String?
+  address   String
+  latitude  Float?
+  longitude Float?
+  isDefault Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("addresses")
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  vendorId   String
+  customerId String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  vendor   Vendor @relation(fields: [vendorId], references: [id])
+  customer User   @relation(fields: [customerId], references: [id])
+
+  @@map("reviews")
+}
+
+model SavedVendor {
+  id        String   @id @default(cuid())
+  userId    String
+  vendorId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+
+  @@unique([userId, vendorId])
+  @@map("saved_vendors")
+}
+
+model VerificationToken {
+  id        String    @id @default(cuid())
+  email     String
+  token     String
+  type      String
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+
+  @@index([email, token, type])
+  @@map("verification_tokens")
+}
+
+model PlatformSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
